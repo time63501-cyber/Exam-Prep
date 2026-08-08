@@ -393,12 +393,12 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
       {activeTab === 'profiles' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Active Profile & Switcher */}
-          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5]">
+          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5] overflow-hidden">
             <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
               <Users className="w-4 h-4 text-[#1CB0F6]" /> Active Profiles & Profile Switcher
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
               {profiles.map((prof) => {
                 const isActive = prof.id === activeProfileId;
                 return (
@@ -437,12 +437,12 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
           </div>
 
           {/* Create New Profile Form */}
-          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5]">
+          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5] overflow-hidden">
             <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
               <UserPlus className="w-4 h-4 text-[#58CC02]" /> Create New Student / Aspirant Profile
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
               <div>
                 <label className="block text-[#4B4B4B] font-black uppercase tracking-wider text-xs mb-1">
                   Full Name / Aspirant Title

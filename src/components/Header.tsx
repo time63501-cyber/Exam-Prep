@@ -70,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div>
                 <div className="font-black text-lg leading-none text-[#58CC02] flex items-center gap-1">
-                  <span>EXAM.PREP</span>
+                  <span>exam-prep</span>
                   <ChevronDown className="w-4 h-4 text-[#AFAFAF]" />
                 </div>
                 <div className="text-[10px] uppercase tracking-widest font-bold text-[#AFAFAF] truncate max-w-[140px] sm:max-w-[180px]">
