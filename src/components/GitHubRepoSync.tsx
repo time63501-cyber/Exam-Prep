@@ -17,6 +17,61 @@ interface RepoFile {
   url?: string;
 }
 
+interface SelectedFileState {
+  name: string;
+  path: string;
+  content: string;
+  isPdf: boolean;
+  blobUrl?: string;
+  size?: number;
+}
+
+/**
+ * Robust client-side PDF text extraction helper
+ */
+function extractTextFromPdfArrayBuffer(arrayBuffer: ArrayBuffer): string {
+  try {
+    const bytes = new Uint8Array(arrayBuffer);
+    const decoder = new TextDecoder('latin1');
+    const rawStr = decoder.decode(bytes);
+
+    const textMatches: string[] = [];
+    const textBlockRegex = /BT[\s\S]*?ET/g;
+    let match;
+
+    while ((match = textBlockRegex.exec(rawStr)) !== null) {
+      const block = match[0];
+      const strRegex = /\(([^)]+)\)/g;
+      let strMatch;
+      while ((strMatch = strRegex.exec(block)) !== null) {
+        const cleaned = strMatch[1]
+          .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+          .replace(/\\(.)/g, '$1');
+        if (cleaned.trim().length > 0) {
+          textMatches.push(cleaned);
+        }
+      }
+    }
+
+    if (textMatches.length > 0) {
+      return textMatches.join(' ');
+    }
+
+    // Fallback: extract printable strings
+    const printableMatches = rawStr.match(/[A-Za-z0-9\s.,()\-[\]:;]{8,}/g) || [];
+    const filtered = printableMatches
+      .map((s) => s.trim())
+      .filter((s) => !s.startsWith('/') && !s.startsWith('<<') && !s.includes('Obj') && s.length > 12);
+
+    return filtered.length > 0
+      ? filtered.join('\n')
+      : 'PDF Document loaded successfully. Switch to PDF Viewer tab above to view rendered pages.';
+  } catch (err) {
+    console.error('PDF text extraction error:', err);
+    return 'PDF binary file loaded. View file in PDF preview window.';
+  }
+}
+
 export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
   onAddDocument,
   onParseDocumentToQuestions,
@@ -34,7 +89,8 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [files, setFiles] = useState<RepoFile[]>([]);
   const [currentPath, setCurrentPath] = useState('');
-  const [selectedFile, setSelectedFile] = useState<{ path: string; content: string } | null>(null);
+  const [selectedFile, setSelectedFile] = useState<SelectedFileState | null>(null);
+  const [pdfViewTab, setPdfViewTab] = useState<'viewer' | 'text'>('viewer');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -108,11 +164,13 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
     }
   };
 
-  // Fetch content of a specific file
+  // Fetch content of a specific file (Supports PDF rendering + text extraction)
   const handleFetchSingleFile = async (file: RepoFile) => {
     setIsLoading(true);
     setErrorMsg(null);
+    setSuccessMsg(null);
     const targetRepo = getOwnerRepo();
+    const isPdf = file.name.toLowerCase().endsWith('.pdf');
 
     try {
       const headers: Record<string, string> = {};
@@ -120,28 +178,72 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
         headers['Authorization'] = `token ${patToken.trim()}`;
       }
 
-      let contentText = '';
-      if (file.download_url) {
-        const rawRes = await fetch(file.download_url, { headers });
-        contentText = await rawRes.text();
-      } else {
-        const fileApiUrl = `https://api.github.com/repos/${targetRepo}/contents/${file.path}?ref=${branch}`;
-        const res = await fetch(fileApiUrl, { headers: { ...headers, Accept: 'application/vnd.github.v3+json' } });
-        const data = await res.json();
-        if (data.content && data.encoding === 'base64') {
-          // Decode Base64 string safely
-          contentText = decodeURIComponent(
-            escape(window.atob(data.content.replace(/\s/g, '')))
-          );
-        } else {
-          contentText = data.content || '';
+      const fileApiUrl = `https://api.github.com/repos/${targetRepo}/contents/${file.path}?ref=${branch}`;
+
+      if (isPdf) {
+        let rawRes = await fetch(fileApiUrl, {
+          headers: {
+            ...headers,
+            Accept: 'application/vnd.github.v3.raw',
+          },
+        });
+
+        if (!rawRes.ok && file.download_url) {
+          rawRes = await fetch(file.download_url, { headers });
         }
+
+        if (!rawRes.ok) {
+          throw new Error(`HTTP ${rawRes.status}: ${rawRes.statusText}`);
+        }
+
+        const blob = await rawRes.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const arrayBuffer = await blob.arrayBuffer();
+        const extractedText = extractTextFromPdfArrayBuffer(arrayBuffer);
+
+        setSelectedFile({
+          name: file.name,
+          path: file.path,
+          content: extractedText,
+          isPdf: true,
+          blobUrl,
+          size: file.size,
+        });
+        setPdfViewTab('viewer');
+      } else {
+        let rawRes = await fetch(fileApiUrl, {
+          headers: {
+            ...headers,
+            Accept: 'application/vnd.github.v3.raw',
+          },
+        });
+
+        let contentText = '';
+        if (rawRes.ok) {
+          contentText = await rawRes.text();
+        } else {
+          const res = await fetch(fileApiUrl, {
+            headers: { ...headers, Accept: 'application/vnd.github.v3+json' },
+          });
+          const data = await res.json();
+          if (data.content && data.encoding === 'base64') {
+            contentText = decodeURIComponent(
+              escape(window.atob(data.content.replace(/\s/g, '')))
+            );
+          } else {
+            contentText = data.content || '';
+          }
+        }
+
+        setSelectedFile({
+          name: file.name,
+          path: file.path,
+          content: contentText,
+          isPdf: false,
+          size: file.size,
+        });
       }
 
-      setSelectedFile({
-        path: file.path,
-        content: contentText,
-      });
       sounds.playSuccess();
     } catch (err: any) {
       setErrorMsg(`Failed to load file content: ${err.message}`);
@@ -155,16 +257,17 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
     if (!selectedFile) return;
 
     sounds.playClick();
-    const fileName = selectedFile.path.split('/').pop() || 'GitHub Document';
-    
+    const fileName = selectedFile.name || selectedFile.path.split('/').pop() || 'GitHub Document';
+    const isPdf = selectedFile.isPdf;
+
     // Add as custom document
     onAddDocument({
       id: 'gh_doc_' + Date.now(),
       title: `[GitHub] ${fileName}`,
       examCategory: 'CA Inter',
       subjectName: 'Repository Material',
-      fileType: fileName.endsWith('.json') ? 'JSON' : fileName.endsWith('.md') ? 'MD' : 'TXT',
-      size: `${Math.round(selectedFile.content.length / 1024)} KB`,
+      fileType: isPdf ? 'PDF' : fileName.endsWith('.json') ? 'JSON' : fileName.endsWith('.md') ? 'MD' : 'TXT',
+      size: selectedFile.size ? `${Math.round(selectedFile.size / 1024)} KB` : `${Math.round(selectedFile.content.length / 1024)} KB`,
       uploadedAt: Date.now(),
       parsedQuestionsCount: 5,
       contentPreview: selectedFile.content.slice(0, 150) + '...',
@@ -366,22 +469,105 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
 
         {/* Selected File Preview & Question Extractor */}
         <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5]">
-          <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
-            <BookOpen className="w-4 h-4 text-[#58CC02]" /> Material Content Inspector
-          </h3>
+          <div className="flex items-center justify-between border-b-2 border-[#E5E5E5] pb-3">
+            <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
+              <BookOpen className="w-4 h-4 text-[#58CC02]" /> Material Content Inspector
+            </h3>
+            {selectedFile?.isPdf && (
+              <div className="flex items-center gap-1 bg-[#FAFAFA] p-1 rounded-xl border-2 border-[#E5E5E5]">
+                <button
+                  type="button"
+                  onClick={() => setPdfViewTab('viewer')}
+                  className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                    pdfViewTab === 'viewer'
+                      ? 'bg-[#1CB0F6] text-white shadow-xs'
+                      : 'text-[#777] hover:text-[#4B4B4B]'
+                  }`}
+                >
+                  📄 PDF Viewer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfViewTab('text')}
+                  className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                    pdfViewTab === 'text'
+                      ? 'bg-[#1CB0F6] text-white shadow-xs'
+                      : 'text-[#777] hover:text-[#4B4B4B]'
+                  }`}
+                >
+                  📝 Extracted Text
+                </button>
+              </div>
+            )}
+          </div>
 
           {selectedFile ? (
             <div className="space-y-4">
-              <div className="bg-[#FAFAFA] border-2 border-[#E5E5E5] p-3 rounded-2xl font-mono text-xs text-[#1CB0F6] font-bold truncate">
-                📄 {selectedFile.path}
+              <div className="bg-[#FAFAFA] border-2 border-[#E5E5E5] p-3 rounded-2xl flex items-center justify-between gap-2">
+                <div className="font-mono text-xs text-[#1CB0F6] font-bold truncate flex items-center gap-2">
+                  <span>📄 {selectedFile.path}</span>
+                </div>
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 bg-[#E5F6FF] text-[#1CB0F6] border border-[#1CB0F6] rounded-md shrink-0">
+                  {selectedFile.isPdf ? 'PDF Document' : 'Text Material'}
+                </span>
               </div>
 
-              <textarea
-                readOnly
-                value={selectedFile.content}
-                rows={10}
-                className="w-full bg-[#FAFAFA] border-2 border-[#E5E5E5] rounded-2xl p-3 text-xs font-mono text-[#4B4B4B] focus:outline-none resize-none leading-relaxed"
-              />
+              {selectedFile.isPdf && pdfViewTab === 'viewer' ? (
+                <div className="space-y-3">
+                  <div className="w-full h-[380px] rounded-2xl border-2 border-[#E5E5E5] overflow-hidden bg-[#2D2D2D] relative shadow-inner">
+                    {selectedFile.blobUrl ? (
+                      <iframe
+                        src={selectedFile.blobUrl}
+                        title={selectedFile.name}
+                        className="w-full h-full border-none"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold">
+                        Loading PDF Preview...
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {selectedFile.blobUrl && (
+                      <a
+                        href={selectedFile.blobUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 bg-white hover:bg-[#FAFAFA] border-2 border-[#E5E5E5] text-[#1CB0F6] font-black text-xs py-2 px-3 rounded-xl shadow-[0_3px_0_0_#E5E5E5] flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-0.5 transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Open PDF in New Window</span>
+                      </a>
+                    )}
+                    {selectedFile.blobUrl && (
+                      <a
+                        href={selectedFile.blobUrl}
+                        download={selectedFile.name}
+                        className="bg-white hover:bg-[#FAFAFA] border-2 border-[#E5E5E5] text-[#4B4B4B] font-black text-xs py-2 px-3 rounded-xl shadow-[0_3px_0_0_#E5E5E5] flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-0.5 transition"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#58CC02]" />
+                        <span>Download PDF</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {selectedFile.isPdf && (
+                    <div className="text-[11px] text-[#777] font-medium bg-[#FFF8D6] border border-[#FFD900] p-2 rounded-xl flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#FF9600] shrink-0" />
+                      <span>Text extracted from PDF pages. Edit or refine text below before importing:</span>
+                    </div>
+                  )}
+                  <textarea
+                    value={selectedFile.content}
+                    onChange={(e) => setSelectedFile({ ...selectedFile, content: e.target.value })}
+                    rows={10}
+                    className="w-full bg-[#FAFAFA] border-2 border-[#E5E5E5] rounded-2xl p-3 text-xs font-mono text-[#4B4B4B] focus:border-[#1CB0F6] focus:outline-none resize-none leading-relaxed"
+                  />
+                </div>
+              )}
 
               <button
                 onClick={handleImportSelectedFile}
@@ -392,8 +578,11 @@ export const GitHubRepoSync: React.FC<GitHubRepoSyncProps> = ({
               </button>
             </div>
           ) : (
-            <div className="text-center py-12 text-[#777] font-bold text-xs">
-              Select any file from the left tree to inspect its raw study content and import it into your quiz bank.
+            <div className="text-center py-12 text-[#777] font-bold text-xs space-y-2">
+              <p>Select any file from the left tree to inspect its raw study content and import it into your quiz bank.</p>
+              <p className="text-[11px] font-normal text-[#AFAFAF]">
+                Supports full PDF viewing, raw text extraction, JSON question banks, and Markdown study notes!
+              </p>
             </div>
           )}
         </div>
