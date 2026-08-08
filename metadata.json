@@ -1,0 +1,6 @@
+{
+  "name": "CA Inter DuoPrep",
+  "description": "Duolingo-style exam prep for CA Inter Sept 2026 & custom exams with smart descriptive evaluation, flashcard mistakes deck, and knowledge gap analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
