@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Subject, Question } from '../types';
 import { sounds } from '../utils/sound';
+import { isSubjectMatch, getQuestionsForUnit } from '../utils/questionResolver';
 
 interface CustomQuizBuilderProps {
   subjects: Subject[];
@@ -29,17 +30,38 @@ export const CustomQuizBuilder: React.FC<CustomQuizBuilderProps> = ({
   const [questionLimit, setQuestionLimit] = useState<number>(5);
 
   const filteredQuestions = questions.filter((q) => {
-    if (selectedSubjectId !== 'all' && q.subjectId !== selectedSubjectId) return false;
+    if (selectedSubjectId !== 'all' && !isSubjectMatch(q.subjectId, selectedSubjectId)) return false;
     if (selectedCategory !== 'all' && q.category !== selectedCategory) return false;
     if (selectedType !== 'all' && q.type !== selectedType) return false;
     return true;
   });
 
   const handleLaunch = () => {
-    if (filteredQuestions.length === 0) return;
+    let pool = [...filteredQuestions];
+    if (selectedSubjectId !== 'all') {
+      const targetSubj = subjects.find(
+        (s) => isSubjectMatch(s.id, selectedSubjectId) || isSubjectMatch(selectedSubjectId, s.id)
+      );
+      if (targetSubj) {
+        targetSubj.chapters.forEach((ch) => {
+          const chQuestions = getQuestionsForUnit(questions, selectedSubjectId, ch.id, targetSubj);
+          chQuestions.forEach((q) => {
+            if (!pool.some((p) => p.id === q.id || p.questionText === q.questionText)) {
+              if (selectedCategory === 'all' || q.category === selectedCategory) {
+                if (selectedType === 'all' || q.type === selectedType) {
+                  pool.push(q);
+                }
+              }
+            }
+          });
+        });
+      }
+    }
+
+    if (pool.length === 0) return;
     sounds.playClick();
     // Shuffle and pick up to questionLimit
-    const shuffled = [...filteredQuestions].sort(() => 0.5 - Math.random());
+    const shuffled = [...pool].sort(() => 0.5 - Math.random());
     onStartQuiz(shuffled.slice(0, questionLimit));
   };
 

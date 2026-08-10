@@ -8,7 +8,7 @@ export const QUESTION_BANK: Question[] = [
   // Basic Concepts
   {
     id: 'tax_q_basic_1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch1_basic_concepts',
     chapterName: 'DT Ch 1: Basic Concepts & Rates of Tax',
@@ -30,7 +30,7 @@ export const QUESTION_BANK: Question[] = [
   },
   {
     id: 'tax_q_basic_2',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch1_basic_concepts',
     chapterName: 'DT Ch 1: Basic Concepts & Rates of Tax',
@@ -54,7 +54,7 @@ export const QUESTION_BANK: Question[] = [
   // Residential Status
   {
     id: 'tax_q1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch2_residence_scope',
     chapterName: 'DT Ch 2: Residence & Scope of Total Income',
@@ -76,7 +76,7 @@ export const QUESTION_BANK: Question[] = [
   },
   {
     id: 'tax_q2_desc',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch2_residence_scope',
     chapterName: 'DT Ch 2: Residence & Scope of Total Income',
@@ -119,7 +119,7 @@ Since his stay in India during P.Y. 2025-26 is 182 days (which is less than the 
   },
   {
     id: 'tax_q3_pyq',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch2_residence_scope',
     chapterName: 'DT Ch 2: Residence & Scope of Total Income',
@@ -160,7 +160,7 @@ Under Section 6(6)(e), a deemed resident under Section 6(1A) shall ALWAYS be tre
   // Salaries
   {
     id: 'tax_q_salary_1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch3_heads_salaries',
     chapterName: 'DT Ch 3 Unit 1: Income from Salaries',
@@ -184,7 +184,7 @@ Under Section 6(6)(e), a deemed resident under Section 6(1A) shall ALWAYS be tre
   // House Property
   {
     id: 'tax_q_hp_1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch3_heads_hp',
     chapterName: 'DT Ch 3 Unit 2: Income from House Property',
@@ -208,7 +208,7 @@ Under Section 6(6)(e), a deemed resident under Section 6(1A) shall ALWAYS be tre
   // PGBP
   {
     id: 'tax_q5_desc',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch3_heads_pgbp',
     chapterName: 'DT Ch 3 Unit 3: Profits & Gains of Business or Profession (PGBP)',
@@ -251,7 +251,7 @@ b) Get their accounts audited by a Chartered Accountant and furnish audit report
   // Capital Gains
   {
     id: 'tax_q_cg_1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch3_heads_capital_gains',
     chapterName: 'DT Ch 3 Unit 4: Capital Gains',
@@ -275,7 +275,7 @@ b) Get their accounts audited by a Chartered Accountant and furnish audit report
   // Deductions
   {
     id: 'tax_q_ded_1',
-    subjectId: 'direct_tax',
+    subjectId: 'taxation',
     subjectName: 'Direct Taxation',
     chapterId: 'dt_ch6_deductions',
     chapterName: 'DT Ch 6: Deductions from Gross Total Income (Chapter VI-A)',
@@ -299,7 +299,7 @@ b) Get their accounts audited by a Chartered Accountant and furnish audit report
   // GST Supply
   {
     id: 'tax_q8_desc_pyq',
-    subjectId: 'indirect_tax',
+    subjectId: 'taxation',
     subjectName: 'Indirect Taxation (GST)',
     chapterId: 'gst_ch2_supply',
     chapterName: 'GST Ch 2: Supply under GST (Sec 7)',
@@ -346,7 +346,7 @@ Since the value is Rs 40,000 (which does NOT exceed Rs 50,000 in the financial y
   // GST Blocked Credit
   {
     id: 'tax_q10_desc',
-    subjectId: 'indirect_tax',
+    subjectId: 'taxation',
     subjectName: 'Indirect Taxation (GST)',
     chapterId: 'gst_ch8_itc',
     chapterName: 'GST Ch 8: Input Tax Credit (ITC - Sec 16 to 18)',
@@ -357,7 +357,7 @@ Since the value is Rs 40,000 (which does NOT exceed Rs 50,000 in the financial y
     category: 'descriptive_reasoning',
     examSource: 'RTP Nov 2023 & Question Bank',
     difficulty: 'Hard',
-    questionText: 'XYZ Pvt Ltd purchased a 5-seater motor car for official use of directors for Rs 12,000,000 (GST paid Rs 2,16,000) and paid insurance premium of Rs 35,000 for the car. They also purchased a bus with seating capacity of 25 persons for employee transportation. Determine the eligibility of ITC under Section 17(5) of CGST Act 2017.',
+    questionText: 'XYZ Pvt Ltd purchased a 5-seater motor car for official use of directors for Rs 12,00,000 (GST paid Rs 2,16,000) and paid insurance premium of Rs 35,000 for the car. They also purchased a bus with seating capacity of 25 persons for employee transportation. Determine the eligibility of ITC under Section 17(5) of CGST Act 2017.',
     descriptiveCriteria: {
       mandatoryKeywords: ['section 17(5)', 'blocked credit', '13 persons', 'seating capacity', 'motor vehicle', 'allowed', 'ineligible'],
       keyConcepts: [
@@ -391,7 +391,7 @@ Since the value is Rs 40,000 (which does NOT exceed Rs 50,000 in the financial y
   // E-Way Bill
   {
     id: 'gst_q_eway_1',
-    subjectId: 'indirect_tax',
+    subjectId: 'taxation',
     subjectName: 'Indirect Taxation (GST)',
     chapterId: 'gst_ch12_eway_bill',
     chapterName: 'GST Ch 12: E-Way Bill (Rule 138)',

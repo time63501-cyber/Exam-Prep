@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Subject, Question } from '../types';
 import { sounds } from '../utils/sound';
+import { isSubjectMatch } from '../utils/questionResolver';
 
 interface KnowledgeGapFinderProps {
   subjects: Subject[];
@@ -154,7 +155,7 @@ export const KnowledgeGapFinder: React.FC<KnowledgeGapFinderProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {subjects.map((subj) => {
-            const subjQuestions = questions.filter((q) => q.subjectId === subj.id);
+            const subjQuestions = questions.filter((q) => isSubjectMatch(q.subjectId, subj.id));
             const subjCompleted = subjQuestions.filter((q) =>
               completedQuestionIds.includes(q.id)
             ).length;

@@ -123,6 +123,9 @@ export interface UserStats {
   totalQuestionsAnswered: number;
   correctAnswersCount: number;
   descriptiveEvaluatedCount: number;
+  dailyXpGoal?: number; // Target XP per 24 hours (default 50)
+  dailyXpEarned?: number; // XP earned in current 24 hour window
+  dailyXpLastResetDate?: string; // YYYY-MM-DD date string of last 24h reset
 }
 
 export interface CustomDocument {

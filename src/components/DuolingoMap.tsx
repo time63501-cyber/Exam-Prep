@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Check, Lock, Play, Star, BookOpen, Sparkles, Award } from 'lucide-react';
 import { Chapter, Subject, Question } from '../types';
 import { sounds } from '../utils/sound';
+import { isSubjectMatch } from '../utils/questionResolver';
 
 interface DuolingoMapProps {
   subject: Subject;
@@ -19,8 +20,8 @@ export const DuolingoMap: React.FC<DuolingoMapProps> = ({
 }) => {
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
 
-  // Filter subject questions
-  const subjectQuestions = questions.filter((q) => q.subjectId === subject.id);
+  // Filter subject questions using robust subject matching
+  const subjectQuestions = questions.filter((q) => isSubjectMatch(q.subjectId, subject.id));
 
   return (
     <div className="w-full max-w-2xl mx-auto py-6 px-4">
@@ -65,7 +66,7 @@ export const DuolingoMap: React.FC<DuolingoMapProps> = ({
           </div>
           <span className="text-xs font-black text-[#58CC02] uppercase tracking-wider">
             {subjectQuestions.filter((q) => completedQuestionIds.includes(q.id)).length} /{' '}
-            {subjectQuestions.length} Mastery
+            {subjectQuestions.length || '10+'} Mastery
           </span>
         </div>
       </div>
@@ -73,12 +74,17 @@ export const DuolingoMap: React.FC<DuolingoMapProps> = ({
       {/* Path Tree Map */}
       <div className="relative flex flex-col items-center gap-8 py-4">
         {subject.chapters.map((chapter, idx) => {
-          const chapterQuestions = subjectQuestions.filter((q) => q.chapterId === chapter.id);
+          const chapterQuestions = subjectQuestions.filter((q) => {
+            if (q.chapterId === chapter.id) return true;
+            if (chapter.concepts.some((c) => c.questionIds?.includes(q.id) || c.id === q.conceptId)) return true;
+            return false;
+          });
+          const totalCount = chapterQuestions.length > 0 ? chapterQuestions.length : chapter.concepts.length * 2;
           const chapterDoneCount = chapterQuestions.filter((q) =>
             completedQuestionIds.includes(q.id)
           ).length;
           
-          const isCompleted = chapterQuestions.length > 0 && chapterDoneCount === chapterQuestions.length;
+          const isCompleted = totalCount > 0 && chapterDoneCount === totalCount;
           const isUnlocked = idx === 0 || chapterDoneCount > 0 || true; // unlocked for exploration
 
           // Offset nodes in a Duolingo S-curve path
@@ -141,7 +147,7 @@ export const DuolingoMap: React.FC<DuolingoMapProps> = ({
                   {chapter.name}
                 </div>
                 <div className="text-[11px] text-[#777] font-bold">
-                  {chapterDoneCount}/{chapterQuestions.length} Completed
+                  {chapterDoneCount}/{totalCount} Completed
                 </div>
               </div>
             </div>

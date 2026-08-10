@@ -17,6 +17,7 @@ import { ALL_PRESET_EXAMS } from './data/defaultExams';
 import { QUESTION_BANK } from './data/questionBank';
 import { ExamCourse, Question, Subject, UserStats, CustomDocument } from './types';
 import { sounds } from './utils/sound';
+import { getQuestionsForUnit } from './utils/questionResolver';
 
 export default function App() {
   // Lockscreen Security State
@@ -35,24 +36,46 @@ export default function App() {
 
   // User Gamified Stats initialized cleanly for new user tracking
   const [stats, setStats] = useState<UserStats>(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
     const saved = localStorage.getItem('duo_prep_stats');
+    let parsed: any = null;
     if (saved) {
       try {
-        return JSON.parse(saved);
+        parsed = JSON.parse(saved);
       } catch (e) {
         // Fallback
       }
     }
+
+    const goal = parsed?.dailyXpGoal || 50;
+    const lastResetDate = parsed?.dailyXpLastResetDate || todayStr;
+    const isNewDay = lastResetDate !== todayStr;
+
+    // Check streak continuity
+    let streak = parsed?.streakDays || 1;
+    const lastActive = parsed?.lastActiveDate;
+    if (lastActive) {
+      const lastActiveTime = new Date(lastActive).getTime();
+      const todayTime = new Date(todayStr).getTime();
+      const diffDays = Math.round((todayTime - lastActiveTime) / (1000 * 3600 * 24));
+      if (diffDays > 1) {
+        streak = 1; // Gap greater than 1 day resets streak
+      }
+    }
+
     return {
-      xp: 0,
-      streakDays: 1,
-      lastActiveDate: new Date().toISOString().split('T')[0],
-      hearts: 5,
-      maxHearts: 5,
-      gems: 0,
-      totalQuestionsAnswered: 0,
-      correctAnswersCount: 0,
-      descriptiveEvaluatedCount: 0,
+      xp: parsed?.xp || 0,
+      streakDays: streak,
+      lastActiveDate: parsed?.lastActiveDate || todayStr,
+      hearts: parsed?.hearts ?? 5,
+      maxHearts: parsed?.maxHearts ?? 5,
+      gems: parsed?.gems || 0,
+      totalQuestionsAnswered: parsed?.totalQuestionsAnswered || 0,
+      correctAnswersCount: parsed?.correctAnswersCount || 0,
+      descriptiveEvaluatedCount: parsed?.descriptiveEvaluatedCount || 0,
+      dailyXpGoal: goal,
+      dailyXpEarned: isNewDay ? 0 : (parsed?.dailyXpEarned || 0),
+      dailyXpLastResetDate: todayStr,
     };
   });
 
@@ -93,6 +116,14 @@ export default function App() {
     localStorage.setItem('duo_documents', JSON.stringify(documents));
   }, [documents]);
 
+  // Handler to update Daily XP Goal (20, 50, 100, 200 XP)
+  const handleUpdateDailyXpGoal = (newGoal: number) => {
+    setStats((prev) => ({
+      ...prev,
+      dailyXpGoal: newGoal,
+    }));
+  };
+
   // Keep subject in sync when course changes
   const handleSelectCourse = (course: ExamCourse) => {
     setCurrentCourse(course);
@@ -103,14 +134,9 @@ export default function App() {
 
   // Start Unit Quiz from Duolingo Map
   const handleStartUnitQuiz = (options: { subjectId: string; chapterId?: string }) => {
-    let filtered = questions.filter((q) => q.subjectId === options.subjectId);
-    if (options.chapterId) {
-      filtered = filtered.filter((q) => q.chapterId === options.chapterId);
-    }
-    if (filtered.length === 0) {
-      filtered = questions.filter((q) => q.subjectId === options.subjectId);
-    }
-    setActiveQuizQuestions(filtered.length > 0 ? filtered : questions.slice(0, 3));
+    const targetSubject = currentCourse.subjects.find((s) => s.id === options.subjectId) || selectedSubject;
+    const unitQuestions = getQuestionsForUnit(questions, options.subjectId, options.chapterId, targetSubject);
+    setActiveQuizQuestions(unitQuestions);
   };
 
   // Handle quiz completion results
@@ -121,14 +147,40 @@ export default function App() {
     mistakeQuestionIds: string[];
     completedQuestionIds: string[];
   }) => {
-    setStats((prev) => ({
-      ...prev,
-      xp: prev.xp + results.xpEarned,
-      gems: prev.gems + Math.floor(results.xpEarned / 2),
-      totalQuestionsAnswered: prev.totalQuestionsAnswered + results.answeredCount,
-      correctAnswersCount: prev.correctAnswersCount + results.correctCount,
-      descriptiveEvaluatedCount: prev.descriptiveEvaluatedCount + 1,
-    }));
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    setStats((prev) => {
+      const isNewDay = prev.dailyXpLastResetDate !== todayStr;
+      const currentDailyEarned = isNewDay ? 0 : (prev.dailyXpEarned || 0);
+      const updatedDailyEarned = currentDailyEarned + results.xpEarned;
+
+      // Streak logic calculation
+      let updatedStreak = prev.streakDays;
+      if (prev.lastActiveDate !== todayStr) {
+        const lastActiveTime = new Date(prev.lastActiveDate || todayStr).getTime();
+        const todayTime = new Date(todayStr).getTime();
+        const diffDays = Math.round((todayTime - lastActiveTime) / (1000 * 3600 * 24));
+        if (diffDays === 1) {
+          updatedStreak += 1; // Consecutive day study
+        } else if (diffDays > 1) {
+          updatedStreak = 1; // Gap resets streak
+        }
+      }
+
+      return {
+        ...prev,
+        xp: prev.xp + results.xpEarned,
+        gems: prev.gems + Math.floor(results.xpEarned / 2),
+        totalQuestionsAnswered: prev.totalQuestionsAnswered + results.answeredCount,
+        correctAnswersCount: prev.correctAnswersCount + results.correctCount,
+        descriptiveEvaluatedCount: prev.descriptiveEvaluatedCount + 1,
+        streakDays: updatedStreak,
+        lastActiveDate: todayStr,
+        dailyXpEarned: updatedDailyEarned,
+        dailyXpLastResetDate: todayStr,
+        dailyXpGoal: prev.dailyXpGoal || 50,
+      };
+    });
 
     // Add completed QIDs
     setCompletedQuestionIds((prev) => Array.from(new Set([...prev, ...results.completedQuestionIds])));
@@ -196,6 +248,7 @@ export default function App() {
         availableCourses={ALL_PRESET_EXAMS}
         onSelectCourse={handleSelectCourse}
         stats={stats}
+        onUpdateDailyXpGoal={handleUpdateDailyXpGoal}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         isMuted={isMuted}
@@ -212,8 +265,8 @@ export default function App() {
         {activeTab === 'path' && (
           <div className="space-y-6">
             {/* Subject Selector Bar */}
-            <div className="bg-white border-b-4 border-[#E5E5E5] py-3 px-4 sticky top-[65px] z-30 shadow-sm">
-              <div className="max-w-xl mx-auto flex items-center justify-center gap-2 overflow-x-auto">
+            <div className="bg-white border-b-4 border-[#E5E5E5] py-2.5 px-3 sm:px-4 sticky top-[65px] z-30 shadow-xs">
+              <div className="max-w-2xl mx-auto flex items-center justify-start sm:justify-center gap-2 overflow-x-auto scrollbar-none py-0.5 touch-pan-x">
                 {currentCourse.subjects.map((subj) => (
                   <button
                     key={subj.id}
@@ -221,7 +274,7 @@ export default function App() {
                       sounds.playClick();
                       setSelectedSubject(subj);
                     }}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap active:translate-y-0.5 ${
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer active:translate-y-0.5 ${
                       selectedSubject.id === subj.id
                         ? 'bg-[#58CC02] text-white shadow-[0_3px_0_0_#46A302]'
                         : 'bg-white border-2 border-[#E5E5E5] text-[#777] hover:bg-[#F7F7F7] hover:text-[#4B4B4B] shadow-[0_3px_0_0_#E5E5E5]'
@@ -284,8 +337,18 @@ export default function App() {
         {/* TAB 6: GitHub Repo Sync */}
         {activeTab === 'github' && (
           <GitHubRepoSync
+            stats={stats}
+            completedQuestionIds={completedQuestionIds}
+            mistakeQuestionIds={mistakeQuestionIds}
+            documents={documents}
             onAddDocument={(doc) => setDocuments((prev) => [doc, ...prev])}
             onParseDocumentToQuestions={handleParseDocumentToQuestions}
+            onRestoreBackup={(backup) => {
+              if (backup.stats) setStats(backup.stats);
+              if (backup.completedQuestionIds) setCompletedQuestionIds(backup.completedQuestionIds);
+              if (backup.mistakeQuestionIds) setMistakeQuestionIds(backup.mistakeQuestionIds);
+              if (backup.documents) setDocuments(backup.documents);
+            }}
           />
         )}
 
@@ -296,6 +359,13 @@ export default function App() {
             onUpdateStats={(newStats) => setStats(newStats)}
             documents={documents}
             mistakeQuestionIds={mistakeQuestionIds}
+            completedQuestionIds={completedQuestionIds}
+            onRestoreBackup={(backup) => {
+              if (backup.stats) setStats(backup.stats);
+              if (backup.completedQuestionIds) setCompletedQuestionIds(backup.completedQuestionIds);
+              if (backup.mistakeQuestionIds) setMistakeQuestionIds(backup.mistakeQuestionIds);
+              if (backup.documents) setDocuments(backup.documents);
+            }}
           />
         )}
 
@@ -306,7 +376,16 @@ export default function App() {
         {activeTab === 'prompts' && <ExternalContentStudio />}
 
         {/* TAB 10: Profile & Stats */}
-        {activeTab === 'profile' && <ProfileStats stats={stats} />}
+        {activeTab === 'profile' && (
+          <ProfileStats
+            stats={stats}
+            subjects={currentCourse.subjects}
+            questions={questions}
+            completedQuestionIds={completedQuestionIds}
+            mistakeQuestionIds={mistakeQuestionIds}
+            onStartChapterQuiz={(qs) => setActiveQuizQuestions(qs)}
+          />
+        )}
       </main>
 
       {/* Active Interactive Quiz Modal */}

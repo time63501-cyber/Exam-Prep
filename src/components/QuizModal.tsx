@@ -246,7 +246,7 @@ export const QuizModal: React.FC<QuizModalProps> = ({
             {/* MCQ Options */}
             {currentQ.type === 'mcq' && currentQ.options && (
               <div className="space-y-3 pt-2">
-                {currentQ.options.map((opt) => {
+                {currentQ.options.map((opt, optIdx) => {
                   const isSelected = selectedMcqOpt === opt.id;
                   let optStyle = 'bg-white border-2 border-[#E5E5E5] hover:bg-[#F7F7F7] shadow-[0_3px_0_0_#E5E5E5] text-[#4B4B4B] font-bold';
 
@@ -260,6 +260,8 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                     optStyle = 'bg-[#E5F6FF] border-2 border-[#1CB0F6] text-[#1CB0F6] font-black shadow-[0_3px_0_0_#0096D6]';
                   }
 
+                  const badgeLetter = String.fromCharCode(65 + optIdx); // A, B, C, D...
+
                   return (
                     <button
                       key={opt.id}
@@ -268,24 +270,24 @@ export const QuizModal: React.FC<QuizModalProps> = ({
                         sounds.playClick();
                         setSelectedMcqOpt(opt.id);
                       }}
-                      className={`w-full text-left p-4 rounded-2xl transition-all flex items-start gap-3 text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${optStyle}`}
+                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl transition-all flex items-start gap-3 text-xs sm:text-sm cursor-pointer active:translate-y-0.5 ${optStyle}`}
                     >
-                      <div className="w-7 h-7 rounded-xl bg-[#FAFAFA] border-2 border-[#E5E5E5] flex items-center justify-center shrink-0 font-black text-xs">
-                        {opt.id.toUpperCase().replace('OPT_', '')}
+                      <div className="w-7 h-7 rounded-xl bg-[#FAFAFA] border-2 border-[#E5E5E5] flex items-center justify-center shrink-0 font-black text-xs text-[#4B4B4B]">
+                        {badgeLetter}
                       </div>
-                      <div className="flex-1">
-                        <div>{opt.text}</div>
+                      <div className="flex-1 min-w-0 break-words leading-relaxed">
+                        <div className="break-words">{opt.text}</div>
                         {isEvaluated && opt.explanation && (
-                          <div className="text-[11px] text-[#777] mt-1 font-medium">
+                          <div className="text-[11px] text-[#777] mt-1 font-medium break-words">
                             {opt.explanation}
                           </div>
                         )}
                       </div>
                       {isEvaluated && opt.isCorrect && (
-                        <CheckCircle2 className="w-5 h-5 text-[#58CC02] shrink-0" />
+                        <CheckCircle2 className="w-5 h-5 text-[#58CC02] shrink-0 mt-0.5" />
                       )}
                       {isEvaluated && isSelected && !opt.isCorrect && (
-                        <XCircle className="w-5 h-5 text-[#FF4B4B] shrink-0" />
+                        <XCircle className="w-5 h-5 text-[#FF4B4B] shrink-0 mt-0.5" />
                       )}
                     </button>
                   );

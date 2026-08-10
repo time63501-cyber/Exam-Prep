@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Database, UserPlus, Users, RefreshCw, CheckCircle2, AlertCircle, Copy, Check, Code2, ShieldCheck, Download, Sparkles, Key } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Database, UserPlus, Users, RefreshCw, CheckCircle2, AlertCircle, Copy, Check, Code2, ShieldCheck, Download, Upload, Sparkles, Key, HardDrive } from 'lucide-react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { UserStats, CustomDocument } from '../types';
 import { sounds } from '../utils/sound';
+import { exportLocalStorageBackup, restoreLocalStorageBackup, AppBackupData } from '../utils/backupRestore';
 
 interface SupabaseUserProfile {
   id: string;
@@ -18,6 +19,8 @@ interface SupabaseSyncManagerProps {
   onUpdateStats: (newStats: UserStats) => void;
   documents: CustomDocument[];
   mistakeQuestionIds: string[];
+  completedQuestionIds: string[];
+  onRestoreBackup: (backup: AppBackupData) => void;
 }
 
 export const SUPABASE_SQL_SCHEMA = `-- ====================================================================
@@ -122,7 +125,38 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
   onUpdateStats,
   documents,
   mistakeQuestionIds,
+  completedQuestionIds,
+  onRestoreBackup,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportBackup = () => {
+    sounds.playClick();
+    exportLocalStorageBackup(stats, completedQuestionIds, mistakeQuestionIds, documents);
+    setStatusMessage('Exported JSON state backup file successfully!');
+  };
+
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const text = evt.target?.result as string;
+      if (text) {
+        const res = restoreLocalStorageBackup(text, onRestoreBackup);
+        if (res.success) {
+          sounds.playSuccess();
+          setStatusMessage(res.message);
+        } else {
+          sounds.playWrong();
+          setStatusMessage(res.message);
+        }
+      }
+    };
+    reader.readAsText(file);
+    if (e.target) e.target.value = '';
+  };
   // Supabase connection config
   const [supabaseUrl, setSupabaseUrl] = useState(() => {
     return (import.meta as any).env?.VITE_SUPABASE_URL || localStorage.getItem('sp_url') || '';
@@ -341,6 +375,46 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
         </div>
       </div>
 
+      {/* Manual Local Storage State Backup Card */}
+      <div className="bg-white border-4 border-[#E5E5E5] p-5 rounded-3xl text-[#4B4B4B] space-y-3 shadow-[0_4px_0_0_#E5E5E5]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-[#E5E5E5] pb-3">
+          <div>
+            <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
+              <HardDrive className="w-4 h-4 text-[#58CC02]" /> Manual Local Storage State Backup & Restore (.JSON)
+            </h3>
+            <p className="text-xs text-[#777] font-medium mt-0.5">
+              Export your stats ({stats.xp} XP), completed questions ({completedQuestionIds.length}), mistakes ({mistakeQuestionIds.length}), and documents ({documents.length}) to JSON.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleExportBackup}
+              className="bg-[#1CB0F6] hover:brightness-110 text-white font-black px-4 py-2.5 rounded-xl shadow-[0_3px_0_0_#0096D6] active:translate-y-0.5 active:shadow-none transition text-xs flex items-center gap-1.5 cursor-pointer uppercase tracking-wider"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export Backup</span>
+            </button>
+
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="bg-[#58CC02] hover:brightness-110 text-white font-black px-4 py-2.5 rounded-xl shadow-[0_3px_0_0_#46A302] active:translate-y-0.5 active:shadow-none transition text-xs flex items-center gap-1.5 cursor-pointer uppercase tracking-wider"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import Backup</span>
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleFileImport}
+              className="hidden"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Tabs Bar */}
       <div className="flex items-center gap-2 bg-[#FAFAFA] p-2 rounded-2xl border-2 border-[#E5E5E5]">
         <button
@@ -393,12 +467,12 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
       {activeTab === 'profiles' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Active Profile & Switcher */}
-          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5] overflow-hidden">
+          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5]">
             <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
               <Users className="w-4 h-4 text-[#1CB0F6]" /> Active Profiles & Profile Switcher
             </h3>
 
-            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+            <div className="space-y-3">
               {profiles.map((prof) => {
                 const isActive = prof.id === activeProfileId;
                 return (
@@ -437,12 +511,12 @@ export const SupabaseSyncManager: React.FC<SupabaseSyncManagerProps> = ({
           </div>
 
           {/* Create New Profile Form */}
-          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5] overflow-hidden">
+          <div className="bg-white border-4 border-[#E5E5E5] p-6 rounded-3xl text-[#4B4B4B] space-y-4 shadow-[0_4px_0_0_#E5E5E5]">
             <h3 className="text-base font-black flex items-center gap-2 text-[#4B4B4B]">
               <UserPlus className="w-4 h-4 text-[#58CC02]" /> Create New Student / Aspirant Profile
             </h3>
 
-            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+            <div className="space-y-3">
               <div>
                 <label className="block text-[#4B4B4B] font-black uppercase tracking-wider text-xs mb-1">
                   Full Name / Aspirant Title

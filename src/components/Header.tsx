@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Flame, Heart, Zap, Volume2, VolumeX, BookOpen, ChevronDown, CheckCircle2, Sparkles, Lock } from 'lucide-react';
+import { Flame, Heart, Zap, Volume2, VolumeX, BookOpen, ChevronDown, CheckCircle2, Sparkles, Lock, Target } from 'lucide-react';
 import { ExamCourse, UserStats } from '../types';
 import { sounds } from '../utils/sound';
 
@@ -8,6 +8,7 @@ interface HeaderProps {
   availableCourses: ExamCourse[];
   onSelectCourse: (course: ExamCourse) => void;
   stats: UserStats;
+  onUpdateDailyXpGoal?: (newGoal: number) => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   isMuted: boolean;
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   availableCourses,
   onSelectCourse,
   stats,
+  onUpdateDailyXpGoal,
   activeTab,
   setActiveTab,
   isMuted,
@@ -27,6 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLockApp,
 }) => {
   const [showCourseDropdown, setShowCourseDropdown] = useState(false);
+  const [showGoalModal, setShowGoalModal] = useState(false);
 
   const toggleMute = () => {
     const nextMuted = !isMuted;
@@ -36,6 +39,20 @@ export const Header: React.FC<HeaderProps> = ({
       sounds.playClick();
     }
   };
+
+  const dailyXpGoal = stats.dailyXpGoal || 50;
+  const dailyXpEarned = stats.dailyXpEarned || 0;
+  const isGoalMet = dailyXpEarned >= dailyXpGoal;
+  const goalPct = Math.min(100, Math.round((dailyXpEarned / dailyXpGoal) * 100));
+
+  // Time remaining until 24-hour midnight reset
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const diffMs = midnight.getTime() - now.getTime();
+  const hoursLeft = Math.floor(diffMs / (1000 * 60 * 60));
+  const minsLeft = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+  const timeUntilReset = `${hoursLeft}h ${minsLeft}m`;
 
   const navItems = [
     { id: 'path', label: 'LEARN', icon: '🗺️', activeBg: 'bg-[#1CB0F6]', activeShadow: 'shadow-[0_3px_0_0_#0096D6]', textColor: 'text-[#1CB0F6]' },
@@ -70,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div>
                 <div className="font-black text-lg leading-none text-[#58CC02] flex items-center gap-1">
-                  <span>exam-prep</span>
+                  <span>EXAM.PREP</span>
                   <ChevronDown className="w-4 h-4 text-[#AFAFAF]" />
                 </div>
                 <div className="text-[10px] uppercase tracking-widest font-bold text-[#AFAFAF] truncate max-w-[140px] sm:max-w-[180px]">
@@ -118,11 +135,119 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Gamified Stat Counters */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             {/* Streak */}
             <div className="flex items-center gap-1.5 bg-[#FFF4E5] border-2 border-[#FFD8A8] px-2.5 py-1 rounded-xl text-[#FF9600] font-black text-xs sm:text-sm" title="Daily Study Streak">
               <Flame className="w-4 h-4 fill-[#FF9600] text-[#FF9600] animate-pulse" />
               <span>{stats.streakDays}</span>
+            </div>
+
+            {/* Daily XP Goal Pill with Dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  sounds.playClick();
+                  setShowGoalModal(!showGoalModal);
+                }}
+                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 rounded-xl font-black text-xs sm:text-sm cursor-pointer transition active:translate-y-0.5 ${
+                  isGoalMet
+                    ? 'bg-[#E8F5E9] border-[#81C784] text-[#2E7D32] shadow-[0_2px_0_0_#46A302]'
+                    : 'bg-[#E3F2FD] border-[#90CAF9] text-[#0277BD] shadow-[0_2px_0_0_#0096D6]'
+                }`}
+                title={`Daily Goal: ${dailyXpEarned}/${dailyXpGoal} XP (Resets every 24 hours)`}
+              >
+                <Target className={`w-4 h-4 ${isGoalMet ? 'text-[#58CC02] animate-bounce' : 'text-[#1CB0F6]'}`} />
+                <span>
+                  {dailyXpEarned}/{dailyXpGoal} XP
+                </span>
+                {isGoalMet && <span className="text-xs">🎉</span>}
+              </button>
+
+              {/* Goal Selection & Progress Dropdown */}
+              {showGoalModal && (
+                <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-72 sm:w-80 bg-white border-4 border-[#E5E5E5] rounded-3xl shadow-2xl p-4 z-50 text-[#4B4B4B] space-y-3">
+                  <div className="flex items-center justify-between border-b-2 border-[#E5E5E5] pb-2">
+                    <div className="font-black text-sm flex items-center gap-1.5 text-[#4B4B4B]">
+                      <Target className="w-4 h-4 text-[#1CB0F6]" />
+                      <span>Daily XP Goal (24h Window)</span>
+                    </div>
+                    <button
+                      onClick={() => setShowGoalModal(false)}
+                      className="text-xs font-bold text-[#AFAFAF] hover:text-[#4B4B4B] p-1"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div>
+                    <div className="flex justify-between text-xs font-bold mb-1">
+                      <span className="text-[#777]">Today's Earned XP</span>
+                      <span className={isGoalMet ? 'text-[#58CC02] font-black' : 'text-[#1CB0F6] font-black'}>
+                        {dailyXpEarned} / {dailyXpGoal} XP ({goalPct}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-3 bg-[#E5E5E5] rounded-full overflow-hidden p-0.5">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isGoalMet ? 'bg-[#58CC02]' : 'bg-[#1CB0F6]'
+                        }`}
+                        style={{ width: `${goalPct}%` }}
+                      />
+                    </div>
+                    {isGoalMet ? (
+                      <p className="text-[11px] font-bold text-[#2E7D32] bg-[#E8F5E9] p-2 rounded-xl mt-2 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-[#58CC02] shrink-0" />
+                        Daily goal target achieved! Keep studying to level up your streak.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-bold text-[#777] mt-1.5">
+                        Earn <span className="text-[#1CB0F6] font-black">{Math.max(0, dailyXpGoal - dailyXpEarned)} XP</span> more today to complete your target!
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Reset Timer Info */}
+                  <div className="text-[11px] font-bold text-[#777] bg-[#FAFAFA] border border-[#E5E5E5] p-2 rounded-xl flex items-center justify-between">
+                    <span>⏰ 24h Goal Reset In:</span>
+                    <span className="text-[#FF9600] font-black">{timeUntilReset}</span>
+                  </div>
+
+                  {/* Goal Intensity Selector */}
+                  <div>
+                    <div className="text-[10px] font-black uppercase text-[#AFAFAF] tracking-wider mb-1.5">
+                      Set Target Intensity
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { label: 'Casual', xp: 20, icon: '☕' },
+                        { label: 'Regular', xp: 50, icon: '⚡' },
+                        { label: 'Serious', xp: 100, icon: '🔥' },
+                        { label: 'Intense', xp: 200, icon: '🚀' },
+                      ].map((item) => (
+                        <button
+                          key={item.xp}
+                          onClick={() => {
+                            sounds.playClick();
+                            if (onUpdateDailyXpGoal) onUpdateDailyXpGoal(item.xp);
+                          }}
+                          className={`p-2 rounded-xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                            dailyXpGoal === item.xp
+                              ? 'bg-[#E5F6FF] border-[#1CB0F6] text-[#1CB0F6] font-black shadow-[0_2px_0_0_#0096D6]'
+                              : 'bg-white border-[#E5E5E5] text-[#4B4B4B] hover:bg-[#F7F7F7] font-bold'
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs">{item.icon} {item.label}</div>
+                            <div className="text-[10px] opacity-80">{item.xp} XP / day</div>
+                          </div>
+                          {dailyXpGoal === item.xp && <CheckCircle2 className="w-3.5 h-3.5 text-[#1CB0F6]" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Hearts */}
@@ -169,7 +294,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none w-full md:w-auto">
+        <nav className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 md:pb-0 scrollbar-none w-full md:w-auto touch-pan-x -mx-1 px-1">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -179,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({
                   sounds.playClick();
                   setActiveTab(item.id);
                 }}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer active:translate-y-0.5 ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 cursor-pointer active:translate-y-0.5 ${
                   isActive
                     ? `${item.activeBg} text-white ${item.activeShadow}`
                     : 'bg-white border-2 border-[#E5E5E5] text-[#777] hover:bg-[#F7F7F7] hover:text-[#4B4B4B] shadow-[0_3px_0_0_#E5E5E5]'
